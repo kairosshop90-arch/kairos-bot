@@ -358,6 +358,7 @@ if(text==='mi id'){await send('Tu ID es: '+from);return;}
     if(!esAdmin&&PIDIENDO_NOMBRE.has(from)){const nombre=rawText.trim();if(nombre.length<3||nombre.toLowerCase()==='hola'||nombre.toLowerCase()==='catalogo'){await send('Dime tu nombre completo, ej: Maria Lopez');return;}GESTORES[from]=nombre;PIDIENDO_NOMBRE.delete(from);guardarTodo();await send('Perfecto '+nombre+', ya quedaste guardado.\nCada vale que mandes saldra con tu nombre.\n\nEscribe: *catalogo*');return;}
     if(esAdmin&&text.includes('actualizar')){let num='1';if(text.includes('2'))num='2';if(text.includes('3'))num='3';ACTUALIZANDO[from]=num;delete PEDIDOS[from];await send('Vas a actualizar ALMACEN '+num+'\nManda la lista ahora, un producto por linea.\nEj: Arrocera Estelectric -- 27');return;}
 
+    
 if(esAdmin && ACTUALIZANDO[from]){
   let miAlmacen = ACTUALIZANDO[from];
   let ag = [];
@@ -381,7 +382,6 @@ if(esAdmin && ACTUALIZANDO[from]){
   }
   delete ACTUALIZANDO[from]; return;
 }
-
 
 
 
