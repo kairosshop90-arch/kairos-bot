@@ -38,13 +38,21 @@ async function escanearFoto(buffer){
     ]}]
   });
   return res.data.candidates[0].content.parts[0].text;
-}
+
 async function preguntarGemini(pregunta){
-  const res = await axios.post(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_KEY}`, {
-    contents: [{ parts: [{ text: pregunta }] }]
-  });
-  return res.data.candidates[0].content.parts[0].text;
+  try{
+    if(!GEMINI_KEY) return 'Falta la llave de Gemini en Render.';
+    const res = await axios.post(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_KEY}`, {
+      contents: [{ parts: [{ text: pregunta }] }]
+    });
+    return res.data.candidates[0].content.parts[0].text;
+  }catch(e){
+    console.log('Error Gemini:', e.response?.data || e.message);
+    return 'Ahora mismo no pude preguntarle a la IA, inténtalo en un minuto.';
+  }
 }
+
+  
 
 let CATALOGO={};let AGOTADOS=new Set();let ADMIN_OK=new Set();let GESTORES={};let COMISIONES={};let INFO_PRODUCTOS={};
 try{if(fs.existsSync('catalogo.json'))CATALOGO=JSON.parse(fs.readFileSync('catalogo.json'));}catch(e){}
