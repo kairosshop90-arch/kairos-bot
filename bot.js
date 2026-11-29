@@ -205,6 +205,9 @@ async function start(){
       if(FUTURAS_COMPRAS[num]){ FUTURAS_COMPRAS[num].estado = 'vendida'; guardarFuturas(); await send('✅ Marcada como vendida y sacada de futuras compras.'); }
       return;
     }
+if(text==='mi id'){await send('Tu ID es: '+from);return;}
+    
+    
     if(from.endsWith('@g.us')){
       const esLouisGrupo=quienHabla===LOUIS_JID||quienHabla===LOUIS_LID||quienHabla.includes('5356947882')||quienHabla.includes('132624865579031');
       const mcGrupo=rawText.match(/kairos[-\s]?(\d+)\s+confirmado/i);
@@ -214,7 +217,7 @@ async function start(){
       else if(esLouisGrupo&&mcGrupo){ }
       else { return; }
     }
-    if(text==='mi id'){await send('Tu ID es: '+from);return;}
+    
     if(text==='cancelar'||text==='reiniciar'||text==='menu'){delete PEDIDOS[from];delete ACTUALIZANDO[from];PIDIENDO_NOMBRE.delete(from);ELIGIENDO_ALMACEN.delete(from);await send('Listo, borre lo que estabas haciendo. Escribe *catalogo*');return;}
     if(from===GRUPO_INFO&&text.startsWith('info masiva')&&esLouis){
       let lineas=rawText.split('\n').slice(1);let guardados=0;
