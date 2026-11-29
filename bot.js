@@ -19,6 +19,23 @@ const GRUPO_MENSAJERIA='120363419483851412@g.us';
 const GRUPO_FOTOS = '120363410418283346@g.us';
 const DIRECCIONES={1:'Calle 1ra / 2da y 4ta No.23308. Altura del Mirador',2:'Calle 2da #18532 / E y D. Luyano Moderno, San Miguel del Padron',3:'En espera de direccion'};
 
+async function escanearFoto(buffer){
+  const base64 = buffer.toString('base64');
+  const res = await axios.post(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_KEY}`, {
+    contents: [{ parts: [
+      { text: `Mira esta foto de un producto. Dime:
+      1. ¿Qué producto es?
+      2. ¿Dice AGOTADO o DISPONIBLE en la foto? Si no dice nada, pon NO DICE.
+      Responde así:
+      Producto: ...
+      Estado: AGOTADO / DISPONIBLE / NO DICE` },
+      { inlineData: { mimeType: "image/jpeg", data: base64 } }
+    ]}]
+  });
+  return res.data.candidates[0].content.parts[0].text;
+}
+
+
 let CATALOGO={};let AGOTADOS=new Set();let ADMIN_OK=new Set();let GESTORES={};let COMISIONES={};let INFO_PRODUCTOS={};
 try{if(fs.existsSync('catalogo.json'))CATALOGO=JSON.parse(fs.readFileSync('catalogo.json'));}catch(e){}
 try{if(fs.existsSync('admins.json'))JSON.parse(fs.readFileSync('admins.json')).forEach(id=>ADMIN_OK.add(id));}catch(e){}
