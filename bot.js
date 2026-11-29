@@ -349,19 +349,39 @@ if(text==='mi id'){await send('Tu ID es: '+from);return;}
     if(!esAdmin&&!GESTORES[from]&&!PIDIENDO_NOMBRE.has(from)){PIDIENDO_NOMBRE.add(from);await send('Hola, bienvenido a KAIROS.\nEres nuevo, dime tu nombre completo para guardarte.\nEj: Maria Lopez');return;}
     if(!esAdmin&&PIDIENDO_NOMBRE.has(from)){const nombre=rawText.trim();if(nombre.length<3||nombre.toLowerCase()==='hola'||nombre.toLowerCase()==='catalogo'){await send('Dime tu nombre completo, ej: Maria Lopez');return;}GESTORES[from]=nombre;PIDIENDO_NOMBRE.delete(from);guardarTodo();await send('Perfecto '+nombre+', ya quedaste guardado.\nCada vale que mandes saldra con tu nombre.\n\nEscribe: *catalogo*');return;}
     if(esAdmin&&text.includes('actualizar')){let num='1';if(text.includes('2'))num='2';if(text.includes('3'))num='3';ACTUALIZANDO[from]=num;delete PEDIDOS[from];await send('Vas a actualizar ALMACEN '+num+'\nManda la lista ahora, un producto por linea.\nEj: Arrocera Estelectric -- 27');return;}
-guardarTodo();
-ALMACENES_ACTUALIZADOS.add(miAlmacen);
 
-if(ALMACENES_ACTUALIZADOS.size === 3){
-  await enviarProductosDisponibles();
-  await send('Listo. Almacen '+miAlmacen+' actualizado.\n\n'+ag.join('\n')+'\n\n✅ Ya actualizaste los 3 almacenes, lo mandé separado al grupo de productos disponibles.');
-  ALMACENES_ACTUALIZADOS.clear();
-} else {
-  await send('Listo. Almacen '+miAlmacen+' actualizado.\n\n'+ag.join('\n')+'\n\nTe faltan '+(3 - ALMACENES_ACTUALIZADOS.size)+' almacén(es) para mandar al grupo. Actualiza: ' + (['1','2','3'].filter(x=>!ALMACENES_ACTUALIZADOS.has(x)).join(', ')));
+if(esAdmin && ACTUALIZANDO[from]){
+  let miAlmacen = ACTUALIZANDO[from];
+  let ag = [];
+  let lineas = rawText.split('\n');
+  for(let l of lineas){
+    let m = l.match(/(.+?)\s*--?\s*(\d+(\.\d+)?)\s*$/);
+    if(!m) continue;
+    let nombre = m[1].trim().toUpperCase();
+    let precio = parseFloat(m[2]);
+    CATALOGO[nombre] = { nombre: m[1].trim(), precioUSD: precio, almacen: miAlmacen };
+    ag.push(m[1].trim() + ' - ' + precio + ' USD');
+  }
+  guardarTodo();
+  ALMACENES_ACTUALIZADOS.add(miAlmacen);
+  if(ALMACENES_ACTUALIZADOS.size === 3){
+    await enviarProductosDisponibles();
+    await send('Listo. Almacen '+miAlmacen+' actualizado.\n\n'+ag.join('\n')+'\n\n✅ Ya actualizaste los 3 almacenes, lo mandé al grupo de productos.');
+    ALMACENES_ACTUALIZADOS.clear();
+  } else {
+    await send('Listo. Almacen '+miAlmacen+' actualizado.\n\n'+ag.join('\n')+'\n\nTe faltan '+(3 - ALMACENES_ACTUALIZADOS.size)+' almacén(es).');
+  }
+  delete ACTUALIZANDO[from]; return;
 }
-delete ACTUALIZANDO[from];return;
+
+
+
+
+
+
+
+
     
-    if(esAdmin&&text.startsWith('quitar producto ')){const n=rawText.substring(15).trim().toUpperCase();if(CATALOGO[n]){delete CATALOGO[n];guardarTodo();await send('Quitado: '+n);}else await send('No encontre ese producto.');return;}
     if(esAdmin&&text.startsWith('agotado ')){const n=rawText.substring(8).trim().toUpperCase();AGOTADOS.add(n);guardarTodo();await send(n+' marcado AGOTADO.');return;}
     if(esAdmin&&text==='ver catalogo'){let t='CATALOGO KAIROS\n\n';for(const a of['1','2','3']){t+='--- ALMACEN '+a+' ---\n';for(const k in CATALOGO){if(CATALOGO[k].almacen===a)t+=CATALOGO[k].nombre+' - '+CATALOGO[k].precioUSD+' USD'+(AGOTADOS.has(k)?' AGOTADO':'')+'\n';}t+='\n';}await send(t);return;}
     const mc=rawText.match(/kairos[-\s]?(\d+)\s+confirmado/i);
