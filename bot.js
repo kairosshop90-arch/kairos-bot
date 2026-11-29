@@ -238,7 +238,7 @@ async function start(){
     const nombreGestor=GESTORES[from]||'Gestor';
     const send=async(t)=>{ await sock.sendMessage(from,{text:t}); };
 
-const send=async(t)=>{ await sock.sendMessage(from,{text:t}); };
+
 
     // FOTOS DEL GRUPO DE FOTOS
 if(from === GRUPO_FOTOS && msg.message.imageMessage){
