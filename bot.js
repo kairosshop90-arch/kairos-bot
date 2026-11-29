@@ -1,4 +1,9 @@
-const http=require('http');const QRCode=require('qrcode');const fs=require('fs');let ULTIMO_QR='';
+const http=require('http');const QRCode=require('qrcode');
+const fs=require('fs');
+const axios = require('axios');
+const GEMINI_KEY = process.env.GEMINI_API_KEY;
+
+let ULTIMO_QR='';
 let sock;
 let PENDIENTE_TASA = false;
 // Si la sesión está corrupta, la borra sola al arrancar
