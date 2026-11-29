@@ -260,7 +260,13 @@ if(from === GRUPO_FOTOS && msg.message.imageMessage){
   await sock.sendMessage(LOUIS_LID, { image: buffer, caption: `📸 Nuevo producto:\n\n${resultado}` });
   return;
 }
-
+// IA PARA TODOS
+if(text.toLowerCase().startsWith('ia ') || text.toLowerCase().startsWith('gemini ')){
+  const pregunta = rawText.replace(/^(ia|gemini)\s+/i, '');
+  const respuesta = await preguntarGemini(pregunta);
+  await sock.sendMessage(from, { text: respuesta });
+  return;
+}
 
     
     if(esAdmin && text.startsWith('futura compra')){
