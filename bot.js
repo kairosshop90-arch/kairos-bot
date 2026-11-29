@@ -148,7 +148,7 @@ async function start(){
   console.log('Usando version Baileys:', version);
   sock=makeWASocket({version, logger:pino({level:'silent'}),auth:state,printQRInTerminal:false,browser:Browsers.macOS('Desktop')});
   sock.ev.on('creds.update',saveCreds);
-  sock.ev.on('connection.update',(u)=>{
+  sock.ev.on('connection.update', async (u)=>{
     const { connection, qr, lastDisconnect } = u;
     console.log('DEBUG CONEXION:', connection, 'hay QR?', !!qr);
     if(qr){ ULTIMO_QR = qr; console.log('QR NUEVO - VE A /qr'); }
