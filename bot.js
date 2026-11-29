@@ -238,6 +238,21 @@ async function start(){
     const nombreGestor=GESTORES[from]||'Gestor';
     const send=async(t)=>{ await sock.sendMessage(from,{text:t}); };
 
+const send=async(t)=>{ await sock.sendMessage(from,{text:t}); };
+
+    // FOTOS DEL GRUPO DE FOTOS
+if(from === GRUPO_FOTOS && msg.message.imageMessage){
+  const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+  const stream = await downloadContentFromMessage(msg.message.imageMessage, 'image');
+  let buffer = Buffer.from([]);
+  for await (const chunk of stream){ buffer = Buffer.concat([buffer, chunk]); }
+  const resultado = await escanearFoto(buffer);
+  await sock.sendMessage(LOUIS_LID, { image: buffer, caption: `📸 Nuevo producto:\n\n${resultado}` });
+  return;
+}
+
+
+    
     if(esAdmin && text.startsWith('futura compra')){
       let info = rawText.replace(/futura compra:/i,'').trim();
       let numMatch = info.match(/5\d{7}|\d{8}/);
