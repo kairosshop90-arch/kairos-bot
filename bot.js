@@ -152,7 +152,19 @@ async function start(){
     const { connection, qr, lastDisconnect } = u;
     console.log('DEBUG CONEXION:', connection, 'hay QR?', !!qr);
     if(qr){ ULTIMO_QR = qr; console.log('QR NUEVO - VE A /qr'); }
-    if(connection==='open'){ console.log('CONECTADO KAIROS'); ULTIMO_QR=''; }
+      if(connection==='open'){ 
+  console.log('CONECTADO KAIROS'); 
+  ULTIMO_QR='';
+  // ESTO TE IMPRIME TODOS LOS GRUPOS
+  try{
+    const grupos = await sock.groupFetchAllParticipating();
+    console.log('=== MIS GRUPOS ===');
+    for(let id in grupos){
+      console.log(grupos[id].subject + ' => ' + id);
+    }
+    console.log('=== FIN GRUPOS ===');
+  }catch(e){ console.log('No pude listar grupos', e.message); }
+}
     if(connection==='close'){
       const codigo = lastDisconnect?.error?.output?.statusCode;
       console.log('Se cerro conexion, codigo:', codigo);
