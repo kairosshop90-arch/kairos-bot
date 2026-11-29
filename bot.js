@@ -6,6 +6,8 @@ const GEMINI_KEY = process.env.GEMINI_API_KEY;
 let ULTIMO_QR='';
 let sock;
 let PENDIENTE_TASA = false;
+
+const {state,saveCreds}=await useMultiFileAuthState('sesion-kairos');
 // Si la sesión está corrupta, la borra sola al arrancar
 if(process.env.CLEAR_SESSION === '1'){
   try{ fs.rmSync('./sesion-kairos',{recursive:true,force:true}); console.log('Sesión borrada'); }catch(e){}
