@@ -37,9 +37,9 @@ async function escanearFoto(buffer){
       { inlineData: { mimeType: "image/jpeg", data: base64 } }
     ]}]
   });
-  return res.data.candidates[0].content.parts[0].text;
-
-async function preguntarGemini(pregunta){
+   return res.data.candidates[0].content.parts[0].text;
+  }
+  async function preguntarGemini(pregunta){
   try{
     if(!GEMINI_KEY) return 'Falta la llave de Gemini en Render.';
     const res = await axios.post(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_KEY}`, {
