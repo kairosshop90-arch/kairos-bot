@@ -1,6 +1,7 @@
 const http=require('http');const QRCode=require('qrcode');const fs=require('fs');let ULTIMO_QR='';
+let sock;
+let PENDIENTE_TASA = false;
 // Si la sesión está corrupta, la borra sola al arrancar
-
 if(process.env.CLEAR_SESSION === '1'){
   try{ fs.rmSync('./sesion-kairos',{recursive:true,force:true}); console.log('Sesión borrada'); }catch(e){}
 }
@@ -34,8 +35,6 @@ function guardarFuturas(){ try{ fs.writeFileSync('futuras.json', JSON.stringify(
 let TASA_BASE=0;let TASA_A1=0;let TASA_A2=0;let TASA_USD=0;let TASA_EUR=0;
 async function actualizarTasa(){
   let usd = null;
-
-  // 1. ELTOQUE
   try{
     const r = await fetch('https://api.eltoque.com/v1/tasas', {headers:{'User-Agent':'Mozilla/5.0'}});
     const txt = await r.text();
@@ -54,8 +53,6 @@ async function actualizarTasa(){
     if(usd) console.log('✅ Tasa de ElToque: ' + usd);
     else console.log('❌ ElToque sin USD, voy a CubaDivisa');
   }catch(e){ console.log('ElToque fallo:', e.message, '-> voy a CubaDivisa'); }
-
-  // 2. CUBADIVISA - solo si ElToque fallo
   if(!usd){
     try{
       const r2 = await fetch('https://cubadivisa.com/api/rates', {headers:{'User-Agent':'Mozilla/5.0'}});
@@ -75,8 +72,6 @@ async function actualizarTasa(){
       if(usd) console.log('✅ Tasa de CubaDivisa: ' + usd);
     }catch(e2){ console.log('CubaDivisa fallo:', e2.message); }
   }
-
-  // 3. APLICAR
   if(usd){
     TASA_USD = Math.round(Number(usd));
     TASA_BASE = TASA_USD;
@@ -84,8 +79,7 @@ async function actualizarTasa(){
   } else {
     console.log('❌ Ninguna sirvio, me quedo con: ' + TASA_USD);
   }
-
-  if(!TASA_USD){ TASA_USD = 960; PENDIENTE_TASA = true; console.log('⚠️ TASA PENDIENTE MANUAL - escribe: tasa 980'); try{ await sock.sendMessage(LOUIS_LID,{text:'⚠️ Fallaron ElToque y CubaDivisa. Estoy en 960 por ahora.\n\nEscribeme la tasa manual, ej:\n*tasa 980*'}); }catch(e){} }
+  if(!TASA_USD){ TASA_USD = 960; PENDIENTE_TASA = true; console.log('⚠️ TASA PENDIENTE MANUAL - escribe: tasa 980'); try{ if(sock) await sock.sendMessage(LOUIS_LID,{text:'⚠️ Fallaron ElToque y CubaDivisa. Estoy en 960 por ahora.\n\nEscribeme la tasa manual, ej:\n*tasa 980*'}); }catch(e){} }
   TASA_EUR = TASA_USD;
   TASA_BASE = TASA_USD;
   TASA_A1 = TASA_BASE + 5;
@@ -106,22 +100,58 @@ function comisionDe(prods){let t=0;for(const p of prods)t+=esGrande(p.nombre)?25
 function totalMNProductos(prods){return prods.reduce((s,p)=>s+p.precioUSD*p.cant*tasaPorAlmacen(p.almacen),0);}
 function buscarProductoEnAlmacen(almacen,txt){let lista=listaPorAlmacen(almacen);txt=txt.trim();if(/^[0-9]+$/.test(txt)){let idx=parseInt(txt)-1;return lista[idx]||null;}let clave=txt.toUpperCase();if(CATALOGO[clave]&&String(CATALOGO[clave].almacen)===String(almacen))return CATALOGO[clave];for(const p of lista){if(p.nombre.toUpperCase().includes(clave)||clave.includes(p.nombre.toUpperCase().split(' ')[0]))return p;}return null;}
 
+// FUNCIONES QUE FALTABAN - YA ARREGLADAS
+function tasaPorAlmacen(a){ return String(a)==='1' ? TASA_A1 : TASA_A2; }
+function listaPorAlmacen(a){ return Object.values(CATALOGO).filter(p=>String(p.almacen)===String(a)); }
+function textoCatalogoAlmacen(a){
+  let lista = listaPorAlmacen(a);
+  if(lista.length===0) return 'Almacén '+a+' vacío';
+  return 'CATÁLOGO ALMACÉN '+a+'\n\n' + lista.map((p,i)=>(i+1)+'. '+p.nombre+' - '+p.precioUSD+' USD').join('\n');
+}
+function textoResumen(periodo){
+  let hoy = new Date(); hoy.setHours(0,0,0,0);
+  let desde = new Date(hoy);
+  if(periodo === 'semanal') desde.setDate(hoy.getDate() - 6);
+  let lineas = [];
+  let totalComision = 0;
+  for(let key of Object.keys(COMISIONES || {})){
+    let g = COMISIONES[key];
+    let nombreGestor = g.gestorNombre || g.nombre || key;
+    let ventas = g.ventas || [];
+    ventas.forEach(v => {
+      let partes = String(v.fecha || '').split('/');
+      let f = partes.length === 3 ? new Date(partes[2], partes[1]-1, partes[0]) : new Date();
+      f.setHours(0,0,0,0);
+      let entra = periodo === 'diario' ? f.getTime() === hoy.getTime() : (f >= desde && f <= hoy);
+      if(!entra) return;
+      (v.productos || []).forEach(p => {
+        let cant = p.cant || p.cantidad || 1;
+        let comi = Number(comisionDe([p]) || 0);
+        totalComision += comi;
+        lineas.push(nombreGestor + ' | ' + v.numero + ' | ' + p.nombre + ' | ' + cant + ' | $' + comi + ' | ' + v.fecha);
+      });
+    });
+  }
+  if(lineas.length === 0) return 'No hay ventas ' + periodo;
+  let titulo = periodo === 'diario' ? 'RESUMEN DIARIO - ' + hoy.toLocaleDateString('es-CU') : 'RESUMEN SEMANAL - ' + desde.toLocaleDateString('es-CU') + ' al ' + hoy.toLocaleDateString('es-CU');
+  let t = titulo + '\n------------------------\nGestor | No.Venta | Producto | Cant | Comision | Fecha\n------------------------\n';
+  t += lineas.join('\n');
+  t += '\n------------------------\nTOTAL COMISIONES A COBRAR: $' + totalComision;
+  return t;
+}
+
 async function start(){
   const{state,saveCreds}=await useMultiFileAuthState('sesion-kairos');
   const { fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
-  
   let version;
   try{ version = (await fetchLatestBaileysVersion()).version; }catch(e){ version = undefined; }
   console.log('Usando version Baileys:', version);
-  const sock=makeWASocket({version, logger:pino({level:'silent'}),auth:state,printQRInTerminal:false,browser:Browsers.macOS('Desktop')});
+  sock=makeWASocket({version, logger:pino({level:'silent'}),auth:state,printQRInTerminal:false,browser:Browsers.macOS('Desktop')});
   sock.ev.on('creds.update',saveCreds);
   sock.ev.on('connection.update',(u)=>{
     const { connection, qr, lastDisconnect } = u;
     console.log('DEBUG CONEXION:', connection, 'hay QR?', !!qr);
-    if(qr){
-      ULTIMO_QR = qr;
-      console.log('QR NUEVO - VE A /qr');
-    }
+    if(qr){ ULTIMO_QR = qr; console.log('QR NUEVO - VE A /qr'); }
     if(connection==='open'){ console.log('CONECTADO KAIROS'); ULTIMO_QR=''; }
     if(connection==='close'){
       const codigo = lastDisconnect?.error?.output?.statusCode;
@@ -135,11 +165,9 @@ async function start(){
       }
     }
   });
-  // === AQUI EMPIEZA A ESCUCHAR MENSAJES - ESTO ERA LO QUE FALTABA ===
   sock.ev.on('messages.upsert', async ({messages})=>{
     const msg=messages[0];
-        console.log('MENSAJE LLEGO:', msg.key.remoteJid);
-    
+    console.log('MENSAJE LLEGO:', msg.key.remoteJid);
     if(!msg.message || msg.key.fromMe) return;
     const from=msg.key.remoteJid;
     const quienHabla=msg.key.participant || from;
@@ -150,7 +178,6 @@ async function start(){
     const nombreGestor=GESTORES[from]||'Gestor';
     const send=async(t)=>{ await sock.sendMessage(from,{text:t}); };
 
-    // FUTURA COMPRA - TÚ LE ESCRIBES AL BOT
     if(esAdmin && text.startsWith('futura compra')){
       let info = rawText.replace(/futura compra:/i,'').trim();
       let numMatch = info.match(/5\d{7}|\d{8}/);
@@ -183,14 +210,12 @@ async function start(){
       const mcGrupo=rawText.match(/kairos[-\s]?(\d+)\s+confirmado/i);
       const esInfoGrupo=from===GRUPO_INFO&&text.startsWith('info ');
       const esInfoMasiva=from===GRUPO_INFO&&text.startsWith('info masiva');
-      if(esInfoGrupo||esInfoMasiva){ /* deja pasar, se maneja abajo */ }
-      else if(esLouisGrupo&&mcGrupo){ /* deja pasar */ }
+      if(esInfoGrupo||esInfoMasiva){ }
+      else if(esLouisGrupo&&mcGrupo){ }
       else { return; }
     }
-
     if(text==='mi id'){await send('Tu ID es: '+from);return;}
     if(text==='cancelar'||text==='reiniciar'||text==='menu'){delete PEDIDOS[from];delete ACTUALIZANDO[from];PIDIENDO_NOMBRE.delete(from);ELIGIENDO_ALMACEN.delete(from);await send('Listo, borre lo que estabas haciendo. Escribe *catalogo*');return;}
-
     if(from===GRUPO_INFO&&text.startsWith('info masiva')&&esLouis){
       let lineas=rawText.split('\n').slice(1);let guardados=0;
       for(let l of lineas){if(!l.includes('//'))continue;let partes=l.split('//');let prod=partes[0].trim().toUpperCase();let txtInfo=partes[1].trim();if(prod&&txtInfo){INFO_PRODUCTOS[prod]={texto:txtInfo,fuente:'Admin en Dudas',fecha:new Date().toLocaleDateString('es-CU')};guardados++;}}
@@ -241,54 +266,10 @@ async function start(){
     if(text.includes('hola')||text.includes('buenas')||text.includes('bendecido')||text.includes('hey')||text.includes('buenos dias')||text.includes('buenas tardes')){delete PEDIDOS[from];ELIGIENDO_ALMACEN.delete(from);await send('Holaa Bienvenido a *KAIROS*\n\nSoy tu asistente, el que te ayuda a crear los vales para la tienda.\n\nYo me encargo de:\nCrear tus vales\nMandarlo a Louis\nCalcularte la mensajeria y el total\n\nPara empezar, escribe:\n*pedido* para hacer un pedido\n*mis vales* para ver tus vales\n*registrarme* si eres nuevo\n\nEmpezamos un pedido?');return;}
     if(from===LOUIS_LID && text.startsWith('tasa ')){ let n=parseInt(text.replace('tasa','').trim()); if(!isNaN(n)&&n>0){ TASA_USD=n; TASA_EUR=n; TASA_BASE=n; TASA_A1=n+5; TASA_A2=n+10; PENDIENTE_TASA=false; await send('✅ Tasa manual puesta en: '+n+' CUP\nA1: '+(n+5)+' / A2: '+(n+10)); return; } }
     if(text==='catálogo'||text==='catalogo'){ELIGIENDO_ALMACEN.add(from);delete PEDIDOS[from];await send('¿De qué almacén quieres?\n\n1. Almacén 1\n2. Almacén 2\n\nEscribe 1 o 2');return;}
-    
-if(esAdmin && rawText === 'resumen diario'){ await send(textoResumen('diario')); return; }
-if(esAdmin && rawText === 'resumen semanal'){ await send(textoResumen('semanal')); return; }
-    
+    if(esAdmin && rawText === 'resumen diario'){ await send(textoResumen('diario')); return; }
+    if(esAdmin && rawText === 'resumen semanal'){ await send(textoResumen('semanal')); return; }
     if(ELIGIENDO_ALMACEN.has(from)){if(text==='1'||text==='2'||text.includes('almacen 1')||text.includes('almacen 2')){let a=text.includes('2')?'2':'1';ELIGIENDO_ALMACEN.delete(from);PEDIDOS[from]={gestor:from,gestorNombre:GESTORES[from]||nombreGestor,productos:[],paso:'elegir_producto',actual:0,almacenActual:a};await send(textoCatalogoAlmacen(a)+'\nEscribe el numero o nombre del producto:');return;}else{await send('Escribe 1 para Almacén 1 o 2 para Almacén 2');return;}}
-
-function textoResumen(periodo){
-  let hoy = new Date(); hoy.setHours(0,0,0,0);
-  let desde = new Date(hoy);
-  if(periodo === 'semanal') desde.setDate(hoy.getDate() - 6);
-
-  let lineas = [];
-  let totalComision = 0;
-
-  // Recorremos COMISIONES que es donde guardas las ventas
-  for(let key of Object.keys(COMISIONES || {})){
-    let g = COMISIONES[key];
-    let nombreGestor = g.gestorNombre || g.nombre || key;
-    let ventas = g.ventas || [];
-    ventas.forEach(v => {
-      // Tu fecha viene como texto "27/11/2026"
-      let partes = String(v.fecha || '').split('/');
-      let f = partes.length === 3 ? new Date(partes[2], partes[1]-1, partes[0]) : new Date();
-      f.setHours(0,0,0,0);
-      let entra = periodo === 'diario' ? f.getTime() === hoy.getTime() : (f >= desde && f <= hoy);
-      if(!entra) return;
-
-      (v.productos || []).forEach(p => {
-        let cant = p.cant || p.cantidad || 1;
-       let comi = Number(comisionDe([p]) || 0);
-        totalComision += comi;
-        lineas.push(nombreGestor + ' | ' + v.numero + ' | ' + p.nombre + ' | ' + cant + ' | $' + comi + ' | ' + v.fecha);
-      });
-    });
-  }
-
-  if(lineas.length === 0) return 'No hay ventas ' + periodo;
-  let titulo = periodo === 'diario' ? 'RESUMEN DIARIO - ' + hoy.toLocaleDateString('es-CU') : 'RESUMEN SEMANAL - ' + desde.toLocaleDateString('es-CU') + ' al ' + hoy.toLocaleDateString('es-CU');
-  let t = titulo + '\n------------------------\nGestor | No.Venta | Producto | Cant | Comision | Fecha\n------------------------\n';
-  t += lineas.join('\n');
-  t += '\n------------------------\nTOTAL COMISIONES A COBRAR: $' + totalComision;
-  return t;
-}
-    
     if(!PEDIDOS[from]||PEDIDOS[from].paso==='elegir_producto'){if(!PEDIDOS[from]){await send('Escribe *catalogo* primero');return;}let ped0=PEDIDOS[from];let prod=buscarProductoEnAlmacen(ped0.almacenActual,rawText);if(prod){if(AGOTADOS.has(prod.nombre.toUpperCase())){await send('Ese producto esta AGOTADO.');return;}ped0.productos.push({nombre:prod.nombre,precioUSD:prod.precioUSD,cant:0,almacen:prod.almacen});ped0.actual=ped0.productos.length-1;ped0.paso='cantidad';let extra='';if(INFO_PRODUCTOS[prod.nombre.toUpperCase()])extra='\n\nINFO GUARDADA:\n'+INFO_PRODUCTOS[prod.nombre.toUpperCase()].texto.slice(0,800);await send(prod.nombre+' - '+prod.precioUSD+' USD (Almacén '+prod.almacen+')'+extra+'\n\nCuantos quieres? Ej: 2');return;}else{await send('No encontre ese producto en Almacén '+ped0.almacenActual+'.\n'+textoCatalogoAlmacen(ped0.almacenActual));return;}}
-
-    
-    
     const ped=PEDIDOS[from];if(ped){
     if(ped.paso==='cantidad'){const cant=parseInt(text);if(isNaN(cant)||cant<=0){await send('Pon un numero, ej: 2');return;}ped.productos[ped.actual].cant=cant;ped.paso='otra';await send('Quieres otra cosa? Escribe *SI* o *NO*');return;}
     if(ped.paso==='otra'){if(text==='no'){ped.paso='datos';await send('Perfecto. Dime:\nNombre Apellido Carnet\nEj: Juan Perez 12345678901');return;}if(text.startsWith('si')){ped.paso='elegir_almacen_otro';await send('¿Del mismo almacén o del otro?\n\n1. Mismo almacén '+ped.almacenActual+'\n2. Cambiar al otro almacén\n\nEscribe 1 o 2');return;}await send('Escribe SI o NO');return;}
