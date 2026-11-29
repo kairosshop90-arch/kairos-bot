@@ -39,7 +39,12 @@ async function escanearFoto(buffer){
   });
   return res.data.candidates[0].content.parts[0].text;
 }
-
+async function preguntarGemini(pregunta){
+  const res = await axios.post(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_KEY}`, {
+    contents: [{ parts: [{ text: pregunta }] }]
+  });
+  return res.data.candidates[0].content.parts[0].text;
+}
 
 let CATALOGO={};let AGOTADOS=new Set();let ADMIN_OK=new Set();let GESTORES={};let COMISIONES={};let INFO_PRODUCTOS={};
 try{if(fs.existsSync('catalogo.json'))CATALOGO=JSON.parse(fs.readFileSync('catalogo.json'));}catch(e){}
