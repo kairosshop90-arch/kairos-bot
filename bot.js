@@ -13,6 +13,7 @@ const CANAL_KAIROS = 'https://whatsapp.com/channel/0029Vb6XwiiLo4hiv8RTIi0w';
 const LOUIS_JID='5356947882@s.whatsapp.net';
 const GRUPO_INFO = '120363414152883390@g.us';
 const LOUIS_LID='132624865579031@lid';
+const GRUPO_PRODUCTOS = '120363418645598956@g.us';
 const GRUPO_LOCAL='120363417801594416@g.us';
 const GRUPO_MENSAJERIA='120363419483851412@g.us';
 const DIRECCIONES={1:'Calle 1ra / 2da y 4ta No.23308. Altura del Mirador',2:'Calle 2da #18532 / E y D. Luyano Moderno, San Miguel del Padron',3:'En espera de direccion'};
