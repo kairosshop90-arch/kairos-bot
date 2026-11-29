@@ -111,6 +111,33 @@ function textoCatalogoAlmacen(a){
   if(lista.length===0) return 'Almacén '+a+' vacío';
   return 'CATÁLOGO ALMACÉN '+a+'\n\n' + lista.map((p,i)=>(i+1)+'. '+p.nombre+' - '+p.precioUSD+' USD').join('\n');
 }
+
+function textoCatalogoAlmacen(a){
+  let lista = listaPorAlmacen(a);
+  if(lista.length===0) return 'Almacén '+a+' vacío';
+  return 'CATÁLOGO ALMACÉN '+a+'\n\n' + lista.map((p,i)=>(i+1)+'. '+p.nombre+' - '+p.precioUSD+' USD').join('\n');
+}
+
+// --- AQUÍ PEGAS LA 3 ---
+async function enviarProductosDisponibles(){
+  let t = '📦 PRODUCTOS DISPONIBLES - KAIROS\n\n';
+  for(const a of ['1','2','3']){
+    t += '--- ALMACÉN '+a+' ---\n';
+    let lista = listaPorAlmacen(a);
+    if(lista.length===0) t += 'Sin productos\n\n';
+    else {
+      lista.forEach(p=>{
+        if(!AGOTADOS.has(p.nombre.toUpperCase()))
+          t += '✅ '+p.nombre+' - '+p.precioUSD+' USD\n';
+      });
+      t += '\n';
+    }
+  }
+  t += 'Escríbeme para pedir 📲';
+  await sock.sendMessage(GRUPO_PRODUCTOS, {text: t});
+}
+
+
 function textoResumen(periodo){
   let hoy = new Date(); hoy.setHours(0,0,0,0);
   let desde = new Date(hoy);
